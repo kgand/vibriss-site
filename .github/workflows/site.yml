@@ -1,0 +1,26 @@
+name: Publish verified website
+on: workflow_dispatch
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - name: Verify site package
+        env:
+          SITE_KEY: ${{ secrets.SITE_KEY }}
+        run: |
+          set -eo pipefail
+          curl -fsSL --retry 3 -o bundle.enc https://github.com/kgand/vibriss-site/releases/download/website1/bundle.enc
+          echo "abe54a1775fa7c2422584bd782ff3bd6fbf5fee237ee9e3f566a516b68ae8f7b  bundle.enc" | sha256sum -c -
+          mkdir site
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SITE_KEY -in bundle.enc | tar -xz -C site
+          test -f site/index.html && test -f site/demo/index.html
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+        with:
+          path: site
+          retention-days: 1
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
